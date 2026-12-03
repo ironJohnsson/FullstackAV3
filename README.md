@@ -9,6 +9,29 @@ Aplicação web analítica fullstack para investigação multiescalar da vulnera
 **Aplicação publicada (Vercel):** https://fullstack-av3-observatorio.vercel.app  
 **Repositório:** https://github.com/ironJohnsson/FullstackAV3
 
+### Equipe
+
+| Integrante | GitHub |
+| :--- | :--- |
+| Johnsson | [@ironJohnsson](https://github.com/ironJohnsson) |
+| Victor Barreto Andrade | [@VictorBarretoAndrade](https://github.com/VictorBarretoAndrade) |
+| Juliana | [@Juliana008](https://github.com/Juliana008) |
+| Pedro Artur | [@ThePepu](https://github.com/ThePepu) |
+
+### Entregáveis finais (Seção 11) — onde encontrar
+
+| Entregável | Onde está |
+| :--- | :--- |
+| Repositório com código, commits e documentação | Este repositório (`main`, `develop` e `feature/*`) |
+| Aplicação publicada na Vercel e conectada ao Supabase | https://fullstack-av3-observatorio.vercel.app (indicador "Supabase conectado" no topo) |
+| Banco PostgreSQL populado e scripts de importação | [`supabase/schema.sql`](./supabase/schema.sql), [`supabase/seed.sql`](./supabase/seed.sql), [`etl/run_etl.py`](./etl/run_etl.py), [`etl/load_supabase.py`](./etl/load_supabase.py) |
+| Dashboard com indicadores, filtros, gráficos e mapa | Telas 1 a 5 em [`src/components/`](./src/components) |
+| Catálogo de fontes, períodos e escalas territoriais | [`docs/CATALOGO_INDICADORES.md`](./docs/CATALOGO_INDICADORES.md) e Tela 5 |
+| Relatório comparativo com conclusões e limitações | [`docs/RELATORIO_COMPARATIVO_ANALITICO.md`](./docs/RELATORIO_COMPARATIVO_ANALITICO.md) |
+| Relatório de qualidade do ETL | [`docs/RELATORIO_QUALIDADE_ETL.md`](./docs/RELATORIO_QUALIDADE_ETL.md) |
+
+**Ciclo demonstrado (Seção 12):** IBGE / IPEA / EPE → ETL em Python (`etl/run_etl.py`) → Supabase PostgreSQL (`supabase/*.sql`, carga via `etl/load_supabase.py`) → dashboard React consultando o Supabase com a chave pública → GitHub (PRs + GitHub Actions) → Vercel (deploy automático a cada push em `main`) → análise territorial (Tela 5 e relatório).
+
 ---
 
 ## Sumário Executivo dos Achados Oficiais
@@ -50,6 +73,8 @@ FullstackAV3/
 │       ├── geojson_bairros.json    # Polígonos oficiais IBGE CD2022 dos bairros
 │       ├── geojson_setores.json    # Polígonos oficiais IBGE CD2022 dos 172 setores censitários
 │       └── observatorio_bundle.json# Bundle integrado para hidratação imediata no frontend
+├── .github/
+│   └── workflows/ci.yml            # CI: testes do ETL, testes do frontend e build de produção
 ├── docs/
 │   ├── BACKLOG.md                          # Etapa 1: Backlog estruturado das 8 etapas e sprints
 │   ├── CATALOGO_INDICADORES.md             # Etapa 2: Dicionário completo dos 24 indicadores
@@ -58,7 +83,9 @@ FullstackAV3/
 ├── etl/
 │   ├── run_etl.py                  # Pipeline ETL completo em Python (IBGE + EPE + IPEA + Shapefiles)
 │   ├── load_supabase.py            # Script de carga direta via REST API no Supabase PostgreSQL
-│   └── requirements.txt            # Dependências Python do ETL (pyshp, openpyxl, requests)
+│   ├── requirements.txt            # Dependências Python do ETL (pyshp, openpyxl, requests)
+│   ├── requirements-dev.txt        # Dependências de teste (pytest)
+│   └── tests/                      # Testes de integridade dos dados e das funções do ETL
 ├── supabase/
 │   ├── schema.sql                  # DDL PostgreSQL/Supabase (5 tabelas, FKs, Views, RLS Policies)
 │   ├── seed.sql                    # Carga transacional completa com todos os dados oficiais
@@ -74,12 +101,12 @@ FullstackAV3/
 │   ├── lib/
 │   │   └── supabaseClient.js       # Cliente @supabase/supabase-js com suporte a .env e Runtime UI
 │   ├── services/
-│   │   └── observatorioService.js  # Camada de dados híbrida (Supabase PostgreSQL Live + Fallback JSON)
+│   │   └── observatorioService.js  # Consulta as 5 tabelas no Supabase; usa o espelho JSON do ETL só se o banco estiver indisponível
 │   ├── utils/
 │   │   └── formatters.js           # Formatação numérica pt-BR, cores de badges e escalas
 │   ├── App.jsx                     # Shell principal, navegação entre as 5 telas e filtros globais
-│   ├── main.jsx                    # Entrypoint React 19
-│   └── styles.css                  # Design System completo escuro/analítico responsivo
+│   ├── main.jsx                    # Entrypoint React 18
+│   └── styles.css                  # Design system responsivo com temas claro e escuro
 ├── .env.example                    # Template de variáveis de ambiente (Supabase)
 ├── vercel.json                     # Configuração de deploy SPA na Vercel
 ├── vite.config.js                  # Configuração Vite com code-splitting otimizado (manualChunks)
@@ -130,7 +157,7 @@ npm run preview
 ```
 
 ### 3. Configuração do Banco de Dados no Supabase (Etapa 4)
-A aplicação possui arquitetura híbrida: funciona imediatamente com o bundle oficial pré-carregado (`src/data/observatorio_bundle.json`) e conecta-se em tempo real ao **Supabase PostgreSQL** assim que as credenciais são fornecidas:
+O dashboard consulta os dados persistidos no **Supabase PostgreSQL** (tabelas `territories`, `fontes`, `indicadores`, `observacoes` e `analyses`) usando apenas a chave pública (`anon`/publishable), protegida por RLS de leitura. O arquivo `data/processed/observatorio_bundle.json`, gerado pelo ETL, é usado somente como plano de contingência se o banco estiver fora do ar; nesse caso o indicador no topo da tela deixa de mostrar "Supabase conectado". Para recriar o banco em outro projeto:
 
 1. Crie um projeto gratuito em [supabase.com](https://supabase.com).
 2. No **SQL Editor** do Supabase, execute o conteúdo de [`supabase/schema.sql`](./supabase/schema.sql) para criar as 5 tabelas (`territories`, `fontes`, `indicadores`, `observacoes`, `analyses`), índices, views (`vw_observacoes_detalhadas`, `vw_comparativo_bairros`) e políticas RLS de leitura pública.
@@ -148,7 +175,7 @@ A aplicação possui arquitetura híbrida: funciona imediatamente com o bundle o
 pip install -r etl/requirements.txt
 npm run etl
 ```
-O comando `npm run etl` executa `etl/run_etl.py`, que processa os arquivos oficiais do IBGE Censo 2022, EPE e IPEA, regenera todos os arquivos em `data/processed/`, atualiza `supabase/seed.sql` e sincroniza `src/data/observatorio_bundle.json`.
+O comando `npm run etl` executa `etl/run_etl.py`, que processa os arquivos oficiais do IBGE Censo 2022, EPE e IPEA, regenera todos os arquivos em `data/processed/`, atualiza `supabase/seed.sql` e regenera `data/processed/observatorio_bundle.json`.
 
 ---
 
@@ -178,7 +205,7 @@ O workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) executa as d
 O repositório já inclui [`vercel.json`](./vercel.json) pré-configurado para deploy imediato na **Vercel**:
 1. Importe o repositório `https://github.com/ironJohnsson/FullstackAV3.git` na Vercel.
 2. O preset `vite` será detectado automaticamente (`Build Command: npm run build`, `Output Directory: dist`, `Install Command: npm install --legacy-peer-deps`).
-3. Adicione as variáveis de ambiente `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no painel da Vercel (opcional, pois o fallback oficial e o conector em tela já estão ativos).
+3. Adicione as variáveis de ambiente `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no painel da Vercel (sem elas, o build usa a URL e a chave pública do projeto Supabase da equipe definidas em `src/lib/supabaseClient.js`). A chave `service_role` nunca deve ser cadastrada com prefixo `VITE_`.
 
 ---
 
@@ -191,3 +218,7 @@ O repositório segue o fluxo estruturado com branches temáticas:
 - `feature/supabase-schema`: Modelagem relacional PostgreSQL, DDL, Seed e Queries analíticas (Etapa 4).
 - `feature/dashboard-frontend`: Aplicação React + Vite + Recharts + Leaflet + Simulador IEVS (Etapas 5 e 6).
 - `feature/analise-relatorio`: Configuração Vercel, Relatório Comparativo Analítico e Documentação (Etapas 7 e 8).
+- `feature/data-fixes-ui-redesign`: Correções do ETL, leitura dos perfis a partir do Supabase, redesenho da interface, testes automatizados e CI (PRs #1 a #3).
+- `feature/correcoes-entrega-final`: Alinhamento do relatório às 8 questões da Seção 9 e ajustes finais de documentação.
+
+**Regra de integração:** cada `feature/*` é integrada em `develop` por pull request; `develop` é promovida para `main` por pull request. Todo push e PR passa pelo GitHub Actions ([`ci.yml`](./.github/workflows/ci.yml)), e a Vercel publica automaticamente cada commit em `main` (o status "Vercel" aparece em cada commit no GitHub).
