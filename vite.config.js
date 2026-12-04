@@ -12,7 +12,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor_react: ['react', 'react-dom'],
           vendor_charts: ['recharts'],
           vendor_maps: ['leaflet', 'react-leaflet'],
           vendor_supabase: ['@supabase/supabase-js'],
